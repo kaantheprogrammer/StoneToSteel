@@ -2,7 +2,7 @@
 import { ACH_NEEDED, AGES, BUILDINGS, BUILDING_KEYS, RES, UNIT_KEYS, UNITS, builderSlots } from '../shared/config.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
-const PRIVATE = new Set(['ach', 'built', 'upg', 'tech', 'gift']); // yalnızca sahibine
+const PRIVATE = new Set(['ach', 'built', 'upg', 'tech', 'gift', 'wait', 'assault']); // yalnızca sahibine
 const TEAM_ONLY = new Set(['alarm', 'ping']);
 
 export class ClientView {

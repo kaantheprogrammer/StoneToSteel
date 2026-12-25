@@ -12,6 +12,7 @@ export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
 
 const svg = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}${extra}</svg>`;
 export const ICON = {
+  gear: svg('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
   up: svg('<path d="M12 20V5M5.5 11.5 12 5l6.5 6.5"/>'), repair: svg('<path d="m4 20 8.5-8.5M10 8l6 6 4.5-4.5-3-3-1.5 1L13 4.5C11 3.500 8.500 4 7 5.500z"/>'),
   raze: svg('<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5"/>'), attack: svg('<path d="M4 4l11 11M20 4 9 15M13 17l4-4M7 13l4 4M4 20l4-4M20 20l-4-4"/>'), stop: svg('<rect x="6" y="6" width="12" height="12" rx="1.500"/>'),
   sound: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'), mute: svg('<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/>'),
@@ -23,6 +24,10 @@ export const resImg = (r) => `<img class="ri" src="${thumb('r/' + r, '#3fc0b4')}
 export function costHtml(cost, have) {
   return RES.filter((r) => cost[r]).map((r) => `<span class="cost${have && have[RES.indexOf(r)] < cost[r] ? ' no' : ''}">${resImg(r)}${fmt(cost[r])}</span>`).join('');
 }
+
+/** Grafik kalitesi seçici. */
+export const gfxSeg = (eng) => `<div class="seg" role="group" aria-label="Grafik kalitesi">${['Otomatik', 'Düşük', 'Orta', 'Yüksek'].map((n, i) => `<button type="button" data-gfx="${i - 1}" aria-pressed="${eng.auto ? i === 0 : i - 1 === eng.q}">${n}</button>`).join('')}</div>`;
+export function bindGfx(root, eng) { const l = $$('[data-gfx]', root); for (const b of l) b.onclick = () => { eng.setQuality(+b.dataset.gfx); for (const x of l) x.setAttribute('aria-pressed', x === b); }; }
 
 export function toast(text, kind = '') {
   const box = $('#toasts'), el = document.createElement('div');

@@ -13,6 +13,7 @@ export class State {
     this.me = null; this.time = 0; this.at = performance.now(); this.peace = start.settings.peace * 60; this.over = null;
     this.bver = 0; // yapı listesi her değiştiğinde artar
     this.onEvent = () => {}; this.onDeath = () => {}; this.onPlaced = () => {};
+    this.gone = new Map(); // bu pakette yıkılan yapılar (enkaz için)
   }
   get mine() { return this.players[this.you]; }
   get team() { return this.mine.team; }
@@ -51,8 +52,9 @@ export class State {
       if (!old) { this.buildings.set(o.id, b); this.fill(b, b.id); this.onPlaced(b); }
       this.bver++;
     }
-    if (m.rb) for (const id of m.rb) { const b = this.buildings.get(id); if (b) { this.fill(b, 0); this.buildings.delete(id); this.bver++; } }
+    if (m.rb) for (const id of m.rb) { const b = this.buildings.get(id); if (b) { this.gone.set(id, b); this.fill(b, 0); this.buildings.delete(id); this.bver++; } }
     if (m.e) for (const e of m.e) this.onEvent(e);
+    this.gone.clear();
   }
   fill(b, v) { for (let j = 0; j < b.size; j++) for (let i = 0; i < b.size; i++) { const k = (b.tz + j) * this.N + b.tx + i; if (v || this.occ[k] === b.id) this.occ[k] = v; } }
 

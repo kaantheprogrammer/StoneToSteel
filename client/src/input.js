@@ -2,6 +2,8 @@
 import { BUILDINGS, canAfford } from '../../shared/config.js';
 import { depositEfficiency, placementError } from '../../shared/map.js';
 
+const SWORD = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><g stroke="#10264d" stroke-width="1.600" stroke-linejoin="round"><path d="M2 2l5 1 14 14-4 4L3 7z" fill="#f4f7fa"/><path d="M14 23l9-9 2 2-3.500 3.500 6 6-3 3-6-6L16 25z" fill="#e2553d"/></g></svg>')}") 2 2, crosshair`;
+
 export class Input {
   /** ui: {toast, box, refresh, hotkey, escape, chat, sound} */
   constructor(canvas, view, state, send, ui) {
@@ -35,7 +37,7 @@ export class Input {
     if (this.mode?.type) this.aimGhost();
     else if (this.mouse.in && !this.drag && this.mouse.over) this.view.hover = this.view.unitAt(this.mouse.x, this.mouse.y) || this.view.buildingAt(this.mouse.x, this.mouse.y);
     else this.view.hover = null;
-    this.canvas.style.cursor = this.mode ? 'crosshair' : this.view.sel.size && this.view.hover && !this.s.ally(this.view.hover.o) ? 'crosshair' : this.view.hover ? 'pointer' : 'default';
+    this.canvas.style.cursor = this.mode?.aim || (!this.mode && this.view.sel.size && this.view.hover && !this.s.ally(this.view.hover.o)) ? SWORD : this.mode ? 'crosshair' : this.view.hover ? 'pointer' : 'default';
   }
 
   // ------------------------------------------------------------ Fare / dokunma
@@ -112,12 +114,24 @@ export class Input {
     const v = this.view, s = this.s, hit = v.unitAt(px, py) || v.buildingAt(px, py), g = v.groundAt(px, py);
     if (v.sel.size) {
       const ids = [...v.sel];
-      if (hit && !s.ally(hit.o)) { this.send({ c: 'attack', ids, t: hit.id }); v.fx.pulse(hit.rx ?? hit.cx, v.h(hit.rx ?? hit.cx, hit.rz ?? hit.cz), hit.rz ?? hit.cz, '#ff5b45', (hit.size || 1) * 0.8); }
-      else if (g) { this.send({ c: 'move', ids, x: g.x, z: g.z, a: amove ? 1 : 0 }); v.fx.pulse(g.x, v.h(g.x, g.z), g.z, amove ? '#ff9b3d' : '#8ff0a0'); }
+      if (hit && !s.ally(hit.o)) { this.send({ c: 'attack', ids, t: hit.id, x: hit.rx ?? hit.cx, z: hit.rz ?? hit.cz }); v.fx.pulse(hit.rx ?? hit.cx, v.h(hit.rx ?? hit.cx, hit.rz ?? hit.cz), hit.rz ?? hit.cz, '#ff5b45', (hit.size || 1) * 0.8); }
+      else if (g) this.march(ids, g.x, g.z, amove);
       return;
     }
     const b = s.buildings.get(v.selB);
     if (b && b.o === s.you && ['barracks', 'range', 'stable', 'siege', 'factory'].includes(b.type) && g) { this.send({ c: 'rally', id: b.id, x: g.x, z: g.z }); v.fx.pulse(g.x, v.h(g.x, g.z), g.z, s.mine.color); }
+  }
+  /** Yürüyüş emri. Hedef düşmana yakınsa askerler savaşarak ilerler; çatışmadaki birlik için geri çekilme sayılır. */
+  march(ids, x, z, amove = false) {
+    const v = this.view, s = this.s, fighting = ids.some((id) => s.units.get(id)?.st === 2);
+    const war = amove || (!fighting && this.enemyNear(x, z));
+    this.send({ c: 'move', ids, x, z, a: war ? 1 : 0 }); v.fx.pulse(x, v.h(x, z), z, war ? '#ff9b3d' : '#8ff0a0');
+  }
+  enemyNear(x, z) {
+    const s = this.s;
+    for (const b of s.buildings.values()) if (!s.ally(b.o) && Math.hypot(b.cx - x, b.cz - z) < 11) return true;
+    for (const u of s.units.values()) if (!s.ally(u.o) && Math.hypot(u.rx - x, u.rz - z) < 8) return true;
+    return s.players.some((p, i) => p.alive && !s.ally(i) && Math.hypot(s.map.starts[i].x - x, s.map.starts[i].z - z) < 12);
   }
   startBuild(type) { this.mode = { type }; this.view.sel.clear(); this.view.selB = 0; this.drag = null; }
   aimMove() { if (this.view.sel.size) this.mode = { aim: true }; }

@@ -39,6 +39,9 @@ const S = {
   thud: (v) => { hiss(420, 1, 0.1, 0.4 * v, 'lowpass'); tone(170, 90, 0.08, 0.2 * v); },
   arrow: (v) => hiss(2600, 2, 0.16, 0.16 * v, 'bandpass', 0, 1100),
   bullet: (v) => { hiss(1500, 0.6, 0.13, 0.42 * v, 'lowpass', 0, 280); },
+  fling: (v) => { hiss(300, 1.2, 0.3, 0.5 * v, 'bandpass', 0, 900); tone(120, 70, 0.16, 0.35 * v); hiss(420, 1, 0.12, 0.4 * v, 'lowpass', 0.05); },
+  rocket: (v) => { hiss(500, 0.6, 0.9, 0.55 * v, 'bandpass', 0, 2600); hiss(160, 0.7, 0.7, 0.5 * v, 'lowpass', 0, 90); },
+  horn: (v) => { for (const [f, t, l] of [[196, 0, 0.45], [294, 0.4, 0.9]]) { tone(f, f, l, 0.2 * v, 'sawtooth', t); tone(f * 1.5, f * 1.5, l, 0.07 * v, 'sawtooth', t); tone(f / 2, f / 2, l, 0.16 * v, 'triangle', t); } },
   boom: (v) => { hiss(700, 0.5, 0.55, 0.85 * v, 'lowpass', 0, 70); tone(95, 34, 0.5, 0.65 * v); },
   fall: (v) => { hiss(500, 0.5, 0.95, 0.9 * v, 'lowpass', 0, 60); tone(80, 28, 0.8, 0.5 * v); for (let i = 0; i < 5; i++) hiss(900, 2, 0.08, 0.35 * v, 'bandpass', 0.1 + Math.random() * 0.5); },
   alarm: (v) => { for (let i = 0; i < 2; i++) { tone(233, 236, 0.34, 0.2 * v, 'sawtooth', i * 0.42); tone(349, 352, 0.34, 0.1 * v, 'sawtooth', i * 0.42); } },
@@ -48,7 +51,7 @@ const S = {
   lose: (v) => [392, 349, 311, 262].forEach((f, i) => tone(f, f * 0.98, 0.65, 0.18 * v, 'triangle', i * 0.34)),
   chat: (v) => tone(880, 880, 0.09, 0.09 * v, 'sine'),
 };
-const GAP = { clash: 70, thud: 80, arrow: 60, bullet: 55, boom: 110, fall: 160, built: 200 };
+const GAP = { clash: 70, thud: 80, arrow: 60, bullet: 55, boom: 110, rocket: 90, fling: 120, fall: 160, built: 200 };
 
 export function play(name, vol = 1) {
   if (!ctx || muted || vol < 0.03 || !S[name]) return;

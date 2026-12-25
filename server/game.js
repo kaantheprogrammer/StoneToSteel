@@ -66,7 +66,7 @@ export class Game {
     const u = {
       kind: 'u', id: this.nextId++, owner: p.id, team: p.team, line, x, z, st, hp: st.hp, dir: p.start.a + Math.PI,
       order: IDLE, target: 0, auto: false, cd: 0, path: null, pi: 0, state: 0, ax: x, az: z,
-      stuck: 0, repath: 0, breach: 0, wantPath: false,
+      stuck: 0, repath: 0, breach: 0, wantPath: false, volley: 0,
     };
     this.units.set(u.id, u);
     return u;
@@ -240,6 +240,8 @@ export class Game {
     for (const b of this.buildings.values()) mark(b.team, b.cx, b.cz, b.done ? BUILDINGS[b.type].sight || 9 : 4);
   }
   visible(team, x, z) { return this.vision.get(team).now[((z / VIS) | 0) * this.visN + ((x / VIS) | 0)] === 1; }
+  /** Takım bu yapıyı daha önce görmüş mü? Sis altında kalsa da haritada durur ve hedef alınabilir. */
+  buildingKnown(team, b) { return this.vision.get(team).seen[((b.cz / VIS) | 0) * this.visN + ((b.cx / VIS) | 0)] === 1 || this.buildingVisible(team, b); }
   buildingVisible(team, b) {
     return this.visible(team, b.cx, b.cz) || this.visible(team, b.tx + 0.1, b.tz + 0.1) || this.visible(team, b.tx + b.size - 0.1, b.tz + b.size - 0.1)
       || this.visible(team, b.tx + 0.1, b.tz + b.size - 0.1) || this.visible(team, b.tx + b.size - 0.1, b.tz + 0.1);
@@ -313,7 +315,8 @@ export class Game {
     if (!pos) this.unstick(u);
     p.stats.trained++;
     p.stats['trained.' + q.line] = (p.stats['trained.' + q.line] || 0) + 1;
-    if (UNITS[q.line].cls === 'atli') p.stats['trained.mounted'] = (p.stats['trained.mounted'] || 0) + 1;
+    const cls = UNITS[q.line].cls, group = cls === 'atli' ? 'trained.mounted' : cls === 'kusatma' ? 'trained.heavy' : null;
+    if (group) p.stats[group] = (p.stats[group] || 0) + 1;
     this.refresh(p);
     const s = this.grid.slots(b.rally ? b.rally.x : u.x, b.rally ? b.rally.z : u.z, 12, p.team);
     if (b.rally && s.length) this.orderMove([u], ...s[(Math.random() * s.length) | 0], 'amove');
@@ -377,11 +380,11 @@ export class Game {
     }
     if (u.target) {
       t = this.entity(u.target);
-      if (!t || t.hp <= 0 || t.team === u.team || !war || (t.kind === 'u' && !this.visible(u.team, t.x, t.z))) t = null;
+      if (!t || t.hp <= 0 || t.team === u.team || (!war && o.type !== 'attack') || (t.kind === 'u' && !this.visible(u.team, t.x, t.z))) t = null;
       else if (u.auto && o.type === 'idle' && Math.hypot(u.x - u.ax, u.z - u.az) > 11) t = null;
       if (!t) {
         u.target = 0; u.path = null;
-        if (o.type === 'attack') { u.order = IDLE; u.ax = u.x; u.az = u.z; }
+        if (o.type === 'attack') { u.order = IDLE; u.ax = u.x; u.az = u.z; u.volley = 0; }
         else if (o.type === 'amove') u.wantPath = true;
         else if (o.type === 'idle' && Math.hypot(u.x - u.ax, u.z - u.az) > 2) this.setMove(u, u.ax, u.az, 'amove');
       }
@@ -389,8 +392,8 @@ export class Game {
     if (war && o.type !== 'move' && o.type !== 'attack' && (this.tick + u.id) % 4 === 0 && (!t || (u.auto && t.kind === 'b'))) {
       const sight = Math.max(8, u.st.range + 1.5);
       let e = this.nearestEnemy(u.team, u.x, u.z, sight, u.st.bonus);
-      // Kuşatma silahları önce yapıları hedefler
-      if (o.type === 'amove' && (!e || u.line === 'siege')) e = this.nearestEnemyBuilding(u.team, u.x, u.z, sight) || e;
+      // Kuşatma silahları önce yapıları hedefler; boşta duranlar da önlerindeki düşman yapısına saldırır
+      if (!e || u.st.cls === 'kusatma') e = this.nearestEnemyBuilding(u.team, u.x, u.z, sight) || e;
       if (e && e !== t) { t = e; u.target = e.id; u.auto = true; u.path = null; }
     }
     if (t) { this.engage(u, t, dt); return; }
@@ -408,6 +411,8 @@ export class Game {
       } else u.wantPath = true;
     }
   }
+  /** Barış sürerken verilen saldırı emri geçerlidir; askerler yerini alıp bekler. */
+  warnPeace(p) { if (this.peaceLeft > 0) this.emit({ k: 'wait', to: p.id, sec: Math.ceil(this.peaceLeft) }); }
   setMove(u, x, z, type) { u.order = { type, x, z }; u.path = null; u.wantPath = true; u.stuck = 0; u.tries = 0; }
   arrive(u) { u.order = IDLE; u.path = null; u.ax = u.x; u.az = u.z; u.wantPath = false; u.tries = 0; }
 
@@ -417,11 +422,12 @@ export class Game {
     const tx = t.kind === 'u' ? t.x : t.cx, tz = t.kind === 'u' ? t.z : t.cz;
     if (g <= reach) {
       u.dir = Math.atan2(tz - u.z, tx - u.x);
+      if (this.peaceLeft > 0) { u.path = null; return; } // barış bitene kadar hedefin karşısında bekler
       u.state = 2; u.path = null;
-      if (u.cd <= 0) {
-        u.cd = u.st.rate;
-        const age = this.players[u.owner].age;
-        this.shoot(u, t, u.st.atk, u.st.splash, projectileKind(u.line, age));
+      if (u.cd <= 0) { u.cd = u.st.rate; u.volley = u.st.salvo; }
+      if (u.volley > 0 && (u.st.salvo === 1 || this.tick % 2 === 0)) {
+        u.volley--;
+        this.shoot(u, t, u.st.atk, u.st.splash, projectileKind(u.line, this.players[u.owner].age), u.st.salvo > 1 ? 0.45 + (t.size || 1) * 0.35 : 0);
       }
       return;
     }
@@ -511,9 +517,11 @@ export class Game {
   }
 
   // ------------------------------------------------------------ Savaş
-  shoot(src, t, atk, splash, proj) {
+  /** spread: salvoda mermilerin hedef çevresine dağılma yarıçapı. */
+  shoot(src, t, atk, splash, proj, spread = 0) {
     const sx = src.kind === 'u' ? src.x : src.cx, sz = src.kind === 'u' ? src.z : src.cz;
-    const tx = t.kind === 'u' ? t.x : t.cx, tz = t.kind === 'u' ? t.z : t.cz;
+    const ang = Math.random() * Math.PI * 2, off = spread * Math.sqrt(Math.random());
+    const tx = (t.kind === 'u' ? t.x : t.cx) + Math.cos(ang) * off, tz = (t.kind === 'u' ? t.z : t.cz) + Math.sin(ang) * off;
     const delay = proj ? Math.hypot(tx - sx, tz - sz) / projectileSpeed(proj) : 0.22;
     this.hits.push({ at: this.time + delay, atk, splash, t: t.id, x: tx, z: tz, owner: src.owner, team: src.team, src: src.id, st: src.kind === 'u' ? src.st : null });
     this.emit({ k: 'atk', s: src.id, t: t.id, sx, sz, x: tx, z: tz, p: proj });
@@ -542,7 +550,7 @@ export class Game {
     const p = this.players[t.owner];
     let dmg;
     if (t.kind === 'u') dmg = Math.max(1, h.atk * k * (h.st ? (h.st.bonus?.[t.st.cls] || 1) * h.st.vsU : 1) - t.st.armor);
-    else dmg = Math.max(0.5, h.atk * k * (h.st ? h.st.vsB : 0.3));
+    else dmg = Math.max(0.5, h.atk * k * (h.st ? h.st.vsB : 0.3) * (h.st?.cls === 'kusatma' ? BUILDINGS[t.type].fort || 1 : 1));
     t.hp -= dmg;
     // Köy saldırı altında uyarısı
     if (t.kind === 'b' && this.time - p.lastHit > 12) this.emit({ k: 'alarm', team: t.team, o: t.owner, x: t.cx, z: t.cz });
@@ -682,12 +690,29 @@ const COMMANDS = {
     this.orderMove(us, x, z, c.a ? 'amove' : 'move');
   },
   attack(p, c) {
-    const t = this.entity(c.t);
-    if (!t) return null;
-    if (t.team === p.team) return 'Takım arkadaşına saldıramazsın';
-    if (this.peaceLeft > 0) return 'Barış süresi henüz bitmedi';
-    if (t.kind === 'u' ? !this.visible(p.team, t.x, t.z) : !this.buildingVisible(p.team, t)) return null;
-    for (const u of this.myUnits(p, c.ids)) { u.order = { type: 'attack' }; u.target = t.id; u.auto = false; u.path = null; u.breach = 0; u.repath = 0; }
+    const t = this.entity(c.t), us = this.myUnits(p, c.ids);
+    if (t && t.team === p.team) return 'Takım arkadaşına saldıramazsın';
+    if (!us.length) return null;
+    if (!t || (t.kind === 'u' ? !this.visible(p.team, t.x, t.z) : !this.buildingKnown(p.team, t))) {
+      // Hedef artık orada değil ya da görünmüyor: son görüldüğü yere saldırarak ilerle
+      const x = num(c.x), z = num(c.z);
+      if (x !== null && z !== null) { for (const u of us) u.tries = 0; this.orderMove(us, x, z, 'amove'); this.warnPeace(p); }
+      return null;
+    }
+    for (const u of us) { u.order = { type: 'attack' }; u.target = t.id; u.auto = false; u.path = null; u.breach = 0; u.repath = 0; u.volley = 0; }
+    this.warnPeace(p);
+  },
+  /** Bir düşmanın köyüne topyekûn saldırı; ids verilmezse bütün ordu gider. */
+  assault(p, c) {
+    const foe = this.players[num(c.foe)];
+    if (!foe || !foe.alive) return null;
+    if (foe.team === p.team) return 'Takım arkadaşına saldıramazsın';
+    const us = Array.isArray(c.ids) && c.ids.length ? this.myUnits(p, c.ids) : [...this.units.values()].filter((u) => u.owner === p.id);
+    if (!us.length) return 'Önce kışlada asker eğit';
+    for (const u of us) u.tries = 0;
+    this.orderMove(us, foe.start.x, foe.start.z, 'amove');
+    this.emit({ k: 'assault', to: p.id, foe: foe.id, n: us.length });
+    this.warnPeace(p);
   },
   stop(p, c) { for (const u of this.myUnits(p, c.ids)) { u.target = 0; u.breach = 0; this.arrive(u); } },
   rally(p, c) {

@@ -3,7 +3,7 @@ import { AGES, BUILDINGS, DIFFICULTY, PEACE_OPTIONS, SPEED_OPTIONS, START_RES, T
 import { placementError, rng } from '../../shared/map.js';
 import { play, unlock } from './audio.js';
 import { State } from './state.js';
-import { $, $$, ROMAN, esc, toast } from './ui.js';
+import { $, $$, ROMAN, bindGfx, esc, gfxSeg, toast } from './ui.js';
 
 /** Menü sahnesi: haritadaki altı köyün her biri bir çağı gösterir. */
 export function showcase() {
@@ -26,18 +26,18 @@ export function showcase() {
       }
     }
     const lines = Object.keys(UNITS).filter((l) => UNITS[l].age <= p.age), out = st.a + Math.PI;
-    lines.forEach((l, li) => { for (let k = 0; k < 5; k++) {
-      const gap = UNITS[l].pop > 2 ? 1.9 : UNITS[l].pop > 1 ? 1.25 : 0.85, f = 10.5 + li * 1.25, sd = (k - 2) * gap, x = st.x + Math.cos(out) * f - Math.sin(out) * sd, z = st.z + Math.sin(out) * f + Math.cos(out) * sd, c = (z | 0) * s.N + (x | 0);
+    let f = 10.5; lines.forEach((l) => { const heavy = ['siege', 'cannon', 'rocket', 'tank'].includes(l); if (heavy) f += 0.9; for (let k = 0; k < 5; k++) {
+      const gap = heavy ? 2.1 : UNITS[l].pop > 1 ? 1.25 : 0.85, sd = (k - 2) * gap, x = st.x + Math.cos(out) * f - Math.sin(out) * sd, z = st.z + Math.sin(out) * f + Math.cos(out) * sd, c = (z | 0) * s.N + (x | 0);
       if (s.map.tiles[c] || s.occ[c]) continue;
       s.units.set(id, { id, o: i, line: l, x, z, px: x, pz: z, rx: x, rz: z, t0: 0, hp: 100, dir: out, rdir: out, st: 0, ph: id, mv: 0, atk: -9 }); id++;
-    } });
+    } f += heavy ? 1.9 : 1.25; });
   });
   s.bver++;
   return s;
 }
 
 export class Menu {
-  constructor(net) { this.net = net; this.el = $('#menu'); this.rooms = []; this.room = null; this.name = localStorage.getItem('ad') || ''; }
+  constructor(net, engine) { this.net = net; this.engine = engine; this.el = $('#menu'); this.rooms = []; this.room = null; this.name = localStorage.getItem('ad') || ''; }
   show() { this.el.hidden = false; this.room = null; this.main(); }
   hide() { this.el.hidden = true; this.el.innerHTML = ''; this.room = null; }
   go(m, extra = {}) { unlock(); play('click'); const n = $('#nm')?.value.trim() || this.name || 'Oyuncu'; this.name = n; localStorage.setItem('ad', n); this.net.send({ m, name: n, ...extra }); }
@@ -51,13 +51,13 @@ export class Menu {
         <div class="seg" role="group" aria-label="Bot zorluğu">${Object.entries(DIFFICULTY).map(([k, v]) => `<button data-d="${k}" aria-pressed="${k === (this.diff || 'orta')}">${v}</button>`).join('')}</div>
         <hr><button class="big" data-c>Arkadaşlarınla oda kur</button>
         <form class="join"><input id="cd" maxlength="4" autocomplete="off" placeholder="Oda kodu" aria-label="Oda kodu" value="${esc(code)}"><button>Katıl</button></form>
-        <div class="open"></div></div>
+        <div class="open"></div><div class="gfx"><label>Grafik</label>${gfxSeg(this.engine)}</div></div>
       <div class="caption"><b></b><span></span></div>`;
     $('[data-q]', this.el).onclick = () => this.go('quick', { diff: this.diff || 'orta' });
     $('[data-c]', this.el).onclick = () => this.go('create');
     $('.join', this.el).onsubmit = (e) => { e.preventDefault(); const c = $('#cd').value.trim(); if (c) this.go('join', { code: c }); else $('#cd').focus(); };
     for (const b of $$('[data-d]', this.el)) b.onclick = () => { this.diff = b.dataset.d; for (const x of $$('[data-d]', this.el)) x.setAttribute('aria-pressed', x === b); play('click'); };
-    this.list(this.rooms); this.caption(this.cap || 1);
+    bindGfx(this.el, this.engine); this.list(this.rooms); this.caption(this.cap || 1);
   }
   caption(age) { this.cap = age; const c = $('.caption', this.el); if (c) { $('b', c).textContent = `${ROMAN[age]}. ${AGES[age].name}`; $('span', c).textContent = AGES[age].blurb; } }
   list(rooms) {

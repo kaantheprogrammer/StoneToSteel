@@ -84,9 +84,87 @@ test('barış süresinde saldırı olmaz', () => {
   const g = make([0, 1], { peace: 3 });
   const [a] = units(g, 0), [e] = units(g, 1);
   e.x = e.ax = a.x + 0.8; e.z = e.az = a.z;
-  assert.match(g.command(0, { c: 'attack', ids: [a.id], t: e.id }), /Barış/);
+  assert.ok(!g.command(0, { c: 'attack', ids: [a.id], t: e.id }), 'emir kabul edilir');
+  assert.ok(g.events.some((x) => x.k === 'wait' && x.to === 0), 'oyuncuya barış süresi bildirilir');
   run(g, 5);
   assert.equal(e.hp, e.st.hp);
+});
+
+test('barışta verilen saldırı emri barış bitince uygulanır', () => {
+  const g = make([0, 1], { peace: 3 });
+  g.time = 160;
+  const foe = [...g.buildings.values()].find((b) => b.owner === 1), us = units(g, 0);
+  us.forEach((u, i) => { u.x = u.ax = foe.cx + 4 + i * 0.6; u.z = u.az = foe.cz; });
+  g.updateVision();
+  g.command(0, { c: 'attack', ids: us.map((u) => u.id), t: foe.id });
+  run(g, 10);
+  assert.equal(foe.hp, foe.maxHp, 'barışta hasar yok');
+  run(g, 20);
+  assert.ok(foe.hp < foe.maxHp, 'barış bitince saldırmalı');
+});
+
+test('sis altında kalan yapıya verilen saldırı emri uygulanır', () => {
+  const g = make([0, 1]);
+  const foe = [...g.buildings.values()].find((b) => b.owner === 1), us = units(g, 0);
+  g.vision.get(0).seen.fill(1); // daha önce keşfedilmiş ama şu an görünmüyor
+  assert.ok(!g.buildingVisible(0, foe));
+  g.command(0, { c: 'attack', ids: us.map((u) => u.id), t: foe.id });
+  const d = () => Math.hypot(us[0].x - foe.cx, us[0].z - foe.cz), d0 = d();
+  run(g, 5);
+  assert.equal(us[0].order.type, 'attack');
+  assert.ok(d() < d0 - 5, 'hedefe doğru yürümeli');
+});
+
+test('hiç görülmemiş yapı hedef alınamaz, yıkılmış hedefin yerine ilerlenir', () => {
+  const g = make([0, 1]);
+  const foe = [...g.buildings.values()].find((b) => b.owner === 1), us = units(g, 0), ids = us.map((u) => u.id);
+  g.command(0, { c: 'attack', ids, t: foe.id });
+  assert.equal(us[0].target, 0);
+  g.command(0, { c: 'attack', ids, t: 987654, x: foe.cx, z: foe.cz });
+  assert.equal(us[0].order.type, 'amove');
+});
+
+test('köye saldır komutu bütün orduyu yollar, ordu köyü yıkar', () => {
+  const g = make([0, 1]);
+  rich(g.players[0]); g.players[0].age = 3;
+  for (let i = 0; i < 24; i++) g.unstick(g.addUnit(g.players[0], i % 4 ? 'infantry' : 'siege', g.players[0].start.x + 5, g.players[0].start.z + 5));
+  assert.match(g.command(0, { c: 'assault', foe: 0 }), /Takım arkadaş/);
+  assert.ok(!g.command(0, { c: 'assault', foe: 1 }));
+  assert.ok(units(g, 0).every((u) => u.order.type === 'amove'));
+  for (let i = 0; i < 2400 && !g.over; i++) g.step();
+  assert.equal(g.winner, 0, 'düşman köyü yıkılmalı');
+});
+
+test('köyün içinde boşta kalan asker önündeki yapıya kendiliğinden saldırır', () => {
+  const g = make([0, 1]);
+  const foe = [...g.buildings.values()].find((b) => b.owner === 1), us = units(g, 0);
+  for (const u of units(g, 1)) g.units.delete(u.id);
+  us.forEach((u, i) => { u.x = u.ax = foe.cx + 4; u.z = u.az = foe.cz + i * 0.7; });
+  run(g, 6);
+  assert.ok(foe.hp < foe.maxHp);
+});
+
+test('mancınık, top ve füze savunma yapılarının menzilini aşar ve çağla güçlenir', () => {
+  const reach = Math.max(...Object.values(BUILDINGS).filter((b) => b.atk).map((b) => b.range + b.size / 2));
+  for (const l of ['siege', 'cannon', 'rocket']) for (let a = UNITS[l].age; a <= 6; a++) assert.ok(unitStats(l, a).range > reach - 1.5, `${l} ${a}`);
+  const perSec = (l, a) => { const s = unitStats(l, a); return (s.atk * s.salvo * s.vsB) / s.rate; };
+  for (const l of ['siege', 'cannon', 'rocket']) for (let a = UNITS[l].age; a <= 6; a++) assert.ok(perSec(l, a) > perSec('infantry', a) * 2.5, `${l} ${a} yapı hasarı ${perSec(l, a)}`);
+  assert.ok(unitStats('rocket', 6).range > unitStats('siege', 6).range);
+});
+
+test('füze salvosu birden çok mermi atar ve uzaktan yapı yıkar', () => {
+  const g = make([0, 1]);
+  for (const p of g.players) { p.age = 6; g.restat(p); }
+  const foe = [...g.buildings.values()].find((b) => b.owner === 1);
+  for (const u of [...g.units.values()]) g.units.delete(u.id);
+  g.vision.get(0).seen.fill(1);
+  const r = g.addUnit(g.players[0], 'rocket', foe.cx, foe.cz); g.unstick(r);
+  const a = g.players[1].start.a + Math.PI; r.x = foe.cx + Math.cos(a) * 18; r.z = foe.cz + Math.sin(a) * 18; g.unstick(r);
+  g.command(0, { c: 'attack', ids: [r.id], t: foe.id });
+  run(g, 4);
+  const shots = g.events.filter((e) => e.k === 'atk' && e.p === 'missile');
+  assert.equal(shots.length, 3);
+  assert.ok(foe.hp < foe.maxHp * 0.95, 'uzaktan hasar vermeli');
 });
 
 test('yapı kurulur, yükseltilir, üretim artar; başkasının yapısına dokunulamaz', () => {
@@ -205,4 +283,12 @@ test('yatağa yakınlık verimi belirler', () => {
   for (let j = -12; j < 12; j++) for (let i = -12; i < 12; i++) best = Math.max(best, depositEfficiency(m, 'quarry', s.x + i, s.z + j));
   assert.ok(best >= 1, 'en iyi verim ' + best);
   assert.ok(depositEfficiency(m, 'quarry', s.x, s.z) < 0.6);
+});
+
+test('köy merkezi ve kale ağır silaha dirençli, ev değil', () => {
+  const g = make([0, 1]), [a, b] = g.players, hit = (type) => {
+    const t = [...g.buildings.values()].find((x) => x.owner === b.id), was = t.type; t.type = type; t.hp = 1e6;
+    g.damage(t, { atk: 100, st: unitStats('siege', 4), owner: a.id, src: 0 }, 1); t.type = was; return 1e6 - t.hp;
+  };
+  assert.ok(Math.abs(hit('center') / hit('house') - 0.4) < 0.01); assert.ok(Math.abs(hit('castle') / hit('house') - 0.5) < 0.01);
 });

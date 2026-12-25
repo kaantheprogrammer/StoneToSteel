@@ -11,13 +11,14 @@ import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { Menu, showcase } from './menu.js';
 import { State } from './state.js';
-import { $, toast } from './ui.js';
+import { $, clock, toast } from './ui.js';
 import { Engine, View } from './view.js';
 
 const TEST = import.meta.env.DEV || location.hash === '#test'; // konsoldan inceleme için
 const engine = new Engine($('#gl'));
 let game = null; // {state, view, input, hud}
 let demo = null;
+if (TEST) window.demo_ = () => demo;
 
 // ---------------------------------------------------------------- Bağlantı
 const net = {
@@ -31,7 +32,7 @@ const net = {
   },
 };
 const session = () => { try { return JSON.parse(sessionStorage.getItem('oyun')); } catch { return null; } };
-const menu = new Menu(net);
+const menu = new Menu(net, engine);
 
 function receive(m) {
   switch (m.m) {
@@ -58,7 +59,7 @@ function startGame(m) {
   view.jump(st.x, st.z, true); view.look.dist = 52; view.goal.dist = 27;
   let input;
   const hud = new Hud(state, view, send, {
-    build: (t) => input.startBuild(t), aim: () => input.aimMove(), select: (ids) => input.select(ids), unlock,
+    build: (t) => input.startBuild(t), march: (ids, x, z) => input.march(ids, x, z), aim: () => input.aimMove(), select: (ids) => input.select(ids), unlock,
     chat: (text, ally) => net.send({ m: 'chat', text, ally: ally ? 1 : 0 }), quit: () => quit(true),
   });
   input = new Input($('#gl'), view, state, send, {
@@ -67,10 +68,10 @@ function startGame(m) {
   });
   game = { state, view, input, hud };
   state.onEvent = (e) => onEvent(e, game);
-  if (TEST) window.oyun = game;
+  if (TEST) window.oyun = { ...game, engine };
 }
 
-const HITS = { arrow: ['arrow', 0.5], bullet: ['bullet', 0.55], stone: ['thud', 0.8], ball: ['boom', 0.6], shell: ['boom', 0.7], bomb: ['boom', 0.45] };
+const HITS = { arrow: ['arrow', 0.5], bullet: ['bullet', 0.55], stone: ['fling', 0.8], boulder: ['fling', 1], mortar: ['boom', 0.8], rocket: ['rocket', 0.6], missile: ['rocket', 1], ball: ['boom', 0.6], shell: ['boom', 0.7], bomb: ['boom', 0.45] };
 function onEvent(e, g) {
   const { state: s, view, hud, input } = g;
   view.event(e);
@@ -89,6 +90,8 @@ function onEvent(e, g) {
     }
     case 'gift': play('coin'); toast(`${s.players[e.from].name} sana ${e.n} ${RES_NAMES[e.res].toLocaleLowerCase('tr')} gönderdi`, 'good'); break;
     case 'alarm': play('alarm', 0.8); input.alarm = { x: e.x, z: e.z, t: performance.now() }; hud.ping(e.x, e.z, '#ff5b45'); toast(e.o === s.you ? 'Köyün saldırı altında! (Boşluk: oraya git)' : `${s.players[e.o].name} saldırı altında!`, 'bad'); break;
+    case 'wait': toast(`Barış sürüyor. Askerlerin yerini alacak, ${clock(e.sec)} sonra saldıracak.`); break;
+    case 'assault': hud.warAt = s.time; toast(`${e.n} asker ${s.players[e.foe].name} köyüne yürüyor`, 'good'); break;
     case 'ping': play('chat'); hud.ping(e.x, e.z, s.players[e.o].color); break;
     case 'out': toast(e.o === s.you ? 'Köy merkezin yıkıldı. Takımını izleyebilirsin.' : `${s.players[e.o].name} elendi`, 'big ' + (s.ally(e.o) ? 'bad' : 'good')); break;
   }
@@ -101,6 +104,7 @@ function quit(tell) { if (tell) net.send({ m: 'leave' }); sessionStorage.removeI
 function openMenu() {
   const state = showcase(), view = new View(engine, state);
   view.world.revealAll(); view.world.fowF.fill(255); view.bver = state.bver; // menüde sınır çizgisi yok
+  view.paths();
   demo = { state, view, t: 0, i: 0 };
   menu.show(); aimDemo(true);
 }
@@ -131,6 +135,5 @@ function frame(now) {
   engine.adapt(dt);
 }
 
-openMenu();
-net.open();
-requestAnimationFrame(frame);
+// Dokular gelmeden sahne kurulmaz
+engine.load().then(() => { $('#load')?.remove(); openMenu(); net.open(); requestAnimationFrame(frame); }, () => { const l = $('#load'); if (l) l.textContent = 'Dokular yüklenemedi. Sayfayı yenile.'; });

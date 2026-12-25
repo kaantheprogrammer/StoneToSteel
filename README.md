@@ -25,6 +25,24 @@ Geliştirirken `npm run dev` yeterli: istemci değişiklikleri anında yansır, 
 - Köy merkezi yıkılan oyuncu elenir, ayakta kalan son takım kazanır.
 - Bağlantısı kopan oyuncunun köyünü 15 saniye sonra bot devralır; oyuncu dönünce kontrol geri verilir.
 
+## Saldırı ve ağır silahlar
+
+- Sağdaki listede düşmanın yanındaki kılıca bas: seçili askerler, seçim yoksa bütün ordu o köye yürür.
+- Ya da asker seç (`V` hepsini seçer), düşmana, yapısına veya köyünün yakınına sağ tıkla.
+- Oyun başındaki barış süresinde verilen saldırı emri unutulmaz; barış bitince uygulanır.
+
+| Silah | Çağ | Özellik |
+| --- | --- | --- |
+| Mancınık | II-VI | Kulelerin menzili dışından yapı yıkar |
+| Top | IV-VI | Yapıya ve zırhlıya yüksek hasar |
+| Füze | V-VI | En uzun menzil, salvo ve geniş patlama alanı |
+
+Köy merkezi ve kale ağır silahlara dirençlidir. Ağır silahlar yakın dövüşte zayıftır, yanlarına asker kat.
+
+## Grafik kalitesi
+
+Ana menüden ya da oyunda sağ üstteki ayar düğmesinden seçilir. Otomatikte oyun, kare hızına göre kaliteyi kendisi düşürür.
+
 ## Dosya düzeni
 
 | Yer | İçerik |
@@ -35,7 +53,8 @@ Geliştirirken `npm run dev` yeterli: istemci değişiklikleri anında yansır, 
 | `server/path.js` | Yol bulma |
 | `server/bot.js` | Bot davranışı |
 | `server/rooms.js`, `sync.js` | Odalar, bağlantı, oyuncuya yalnızca gördüğünü gönderme |
-| `client/src/render/` | 3D modeller, gölgelendiriciler, efektler (dış model dosyası yok) |
+| `client/src/render/` | 3D modeller, gölgelendiriciler, efektler (modeller kodla üretilir) |
+| `client/public/doku/` | Yüzey dokuları; [Poly Haven](https://polyhaven.com) kaynaklı, CC0 |
 | `client/src/hud.js`, `menu.js`, `input.js` | Arayüz ve kontroller |
 
 ## Test ve denge

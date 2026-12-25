@@ -7,7 +7,7 @@ import {
 import { T } from '../../shared/map.js';
 import { isMuted, play, toggleMute } from './audio.js';
 import { thumb } from './render/models.js';
-import { $, $$, ICON, ROMAN, clock, costHtml, dec, esc, fmt, hideTip, resImg, tipOn, toast } from './ui.js';
+import { $, $$, ICON, ROMAN, bindGfx, clock, costHtml, dec, esc, fmt, gfxSeg, hideTip, resImg, tipOn, toast } from './ui.js';
 
 const KEYS = ['R', 'T', 'Y', 'U', 'I', 'O', 'F', 'G', 'H', 'J', 'K', 'L'];
 const CATS = { eko: 'Ekonomi', ordu: 'Ordu', savunma: 'Savunma' };
@@ -24,7 +24,7 @@ export class Hud {
       <button id="age" class="panel" aria-expanded="true"><span class="num"></span><span class="nm"><b></b><i></i></span><span class="pips"></span><span class="bar"><u></u></span></button>
       <div id="ach" class="panel"></div>
       <div id="advice" hidden></div>
-      <div id="side"><div id="sys" class="panel"><span id="peace" hidden></span><span id="time">0:00</span><button data-a="mute" aria-label="Sesi aç/kapat">${isMuted() ? ICON.mute : ICON.sound}</button><button data-a="help" aria-label="Yardım">${ICON.help}</button><button data-a="exit" aria-label="Oyundan çık">${ICON.exit}</button></div><div id="teams" class="panel"></div></div>
+      <div id="side"><div id="sys" class="panel"><span id="peace" hidden></span><span id="time">0:00</span><button data-a="mute" aria-label="Sesi aç/kapat">${isMuted() ? ICON.mute : ICON.sound}</button><button data-a="gfx" aria-label="Grafik ayarı" title="Grafik ayarı">${ICON.gear}</button><button data-a="help" aria-label="Yardım">${ICON.help}</button><button data-a="exit" aria-label="Oyundan çık">${ICON.exit}</button></div><div id="teams" class="panel"></div></div>
       <div id="map"><canvas width="380" height="380" aria-label="Küçük harita"></canvas></div>
       <div id="chat"><div class="log"></div><form hidden><button type="button" class="ch"></button><input maxlength="160" placeholder="Mesaj yaz" aria-label="Mesaj"></form></div>
       <div id="cmd" class="panel"></div>
@@ -35,7 +35,7 @@ export class Hud {
     if (innerWidth < 900) { ach.hidden = true; age.setAttribute('aria-expanded', 'false'); }
     age.onclick = () => { ach.hidden = !ach.hidden; age.setAttribute('aria-expanded', String(!ach.hidden)); play('click'); };
     $('[data-a=mute]').onclick = (e) => { e.currentTarget.innerHTML = toggleMute() ? ICON.mute : ICON.sound; };
-    $('[data-a=help]').onclick = () => this.help(); $('[data-a=exit]').onclick = () => this.leave();
+    $('[data-a=help]').onclick = () => this.help(); $('[data-a=gfx]').onclick = () => bindGfx(this.modal(`<h2>Grafik kalitesi</h2><p>Oyun takılırsa düşür. Otomatikte bilgisayarına göre kendisi ayarlanır.</p>${gfxSeg(this.view.eng)}<div class="end"><button class="pri" data-x>Tamam</button></div>`), this.view.eng); $('[data-a=exit]').onclick = () => this.leave();
     for (const el of $$('.res', h)) tipOn(el, () => (el.dataset.r === 'pop' ? '<h4>Nüfus</h4><p>Askerler ve üretim yapılarında çalışan köylüler. Ev kurarak sınırı artır.</p>' : `<h4>${RES_NAMES[el.dataset.r]}</h4><p>Dakikada ${fmt(this.s.me?.rate[RES.indexOf(el.dataset.r)] || 0)} üretiyorsun.</p>`));
     this.initMap(); this.initChat();
     this.tick();
@@ -93,10 +93,18 @@ export class Hud {
     this.teamSig = sig;
     const teams = [...new Set(s.players.map((p) => p.team))].sort((a, b) => (b === s.team) - (a === s.team) || a - b);
     $('#teams').innerHTML = teams.map((t) => `<section><h3>${TEAM_NAMES[t]}${t === s.team ? ' <small>senin takımın</small>' : ''}</h3>${s.players.filter((p) => p.team === t).map((p) => `
-      <div class="pl${p.alive ? '' : ' dead'}"><s style="background:${p.color}"></s><b>${esc(p.name)}${p.id === s.you ? ' (sen)' : ''}</b><i title="${AGES[p.age].name}">${p.alive ? ROMAN[p.age] : 'elendi'}</i><em>${fmt(p.score)}</em>${t === s.team && p.id !== s.you && p.alive ? `<button data-to="${p.id}" aria-label="${esc(p.name)} oyuncusuna kaynak gönder" aria-expanded="${this.sendTo === p.id}">${ICON.send}</button>` : ''}</div>
+      <div class="pl${p.alive ? '' : ' dead'}"><s style="background:${p.color}"></s><b>${esc(p.name)}${p.id === s.you ? ' (sen)' : ''}</b><i title="${AGES[p.age].name}">${p.alive ? ROMAN[p.age] : 'elendi'}</i><em>${fmt(p.score)}</em>${t !== s.team && p.alive ? `<button class="war" data-foe="${p.id}" aria-label="${esc(p.name)} köyüne saldır">${ICON.attack}</button>` : ''}${t === s.team && p.id !== s.you && p.alive ? `<button data-to="${p.id}" aria-label="${esc(p.name)} oyuncusuna kaynak gönder" aria-expanded="${this.sendTo === p.id}">${ICON.send}</button>` : ''}</div>
       ${this.sendTo === p.id && p.alive ? `<div class="gift">${RES.map((r) => `<button data-r="${r}">${resImg(r)}100</button>`).join('')}<p>Shift ile 500 gönder</p></div>` : ''}`).join('')}</section>`).join('');
     for (const b of $$('[data-to]', $('#teams'))) { b.onclick = () => { this.sendTo = this.sendTo === +b.dataset.to ? null : +b.dataset.to; this.teamSig = ''; this.teams(); }; tipOn(b, () => '<h4>Kaynak gönder</h4><p>Takım arkadaşına yardım et.</p>'); }
+    for (const b of $$('[data-foe]', $('#teams'))) { const id = +b.dataset.foe; b.onclick = () => this.assault(id); tipOn(b, () => `<h4>Köyüne saldır</h4><p>${this.view.sel.size ? 'Seçili askerlerin' : 'Bütün ordun'} ${esc(s.players[id].name)} köyüne yürür, yoluna çıkanla savaşır ve yapıları yıkar.</p>`); }
     for (const b of $$('.gift [data-r]', $('#teams'))) b.onclick = (e) => { this.send({ c: 'send', to: this.sendTo, res: b.dataset.r, n: e.shiftKey ? 500 : 100 }); play('coin'); };
+  }
+
+  /** Seçili askerleri, seçim yoksa bütün orduyu düşman köyüne yollar. */
+  assault(foe) {
+    this.act.unlock();
+    this.send({ c: 'assault', foe, ids: [...this.view.sel] }); play('horn');
+    const st = this.s.map.starts[foe]; this.ping(st.x, st.z, '#ff5b45');
   }
 
   advice(me) {
@@ -105,9 +113,11 @@ export class Hud {
     if (me.up || this.s.over) t = null;
     else if (me.done >= ACH_NEEDED && me.age < MAX_AGE) t = 'Başarımlar tamam. Bedeli topla ve çağ atla.';
     else if (me.pop >= me.cap - 1 && me.cap < 160) t = 'Nüfus sınırına dayandın. Ev kur.';
+    else if (me.army >= 10 && !this.s.peace && this.s.time - (this.warAt ?? -1e9) > 240 && c.barracks) t = 'Ordun hazır. Sağdaki listede düşmanın yanındaki kılıca basıp saldır.';
     else if (me.age === 1) t = !c.lumber ? 'Ormanın yanına bir Oduncu kur.' : !c.farm ? 'Askerler ve çağ için yemek gerek. Tarla kur.' : !c.quarry ? 'Kayalıkların yanına bir Taş Ocağı kur.' : (c.house || 0) < 3 ? '3 ev kur: hem nüfus hem başarım.' : !c.barracks ? 'Ordunun ilk adımı: Kışla kur.' : me.bu[0] < me.bu[1] && (c.farm || 0) < 3 ? 'Boşta usta var, ekonomini büyüt.' : null;
     else if (me.age === 2 && !c.mine) t = 'Cevher damarının yanına Maden kur; metal olmadan ilerleyemezsin.';
     else if (me.age === 2 && !c.market) t = 'Pazar kur: para kazandırır ve takas açar.';
+    else if (me.age >= 2 && !c.siege && c.barracks) t = `${buildingName('siege', me.age)} kur: yapıları uzaktan yıkan ağır silahlar burada üretilir.`;
     else if (me.age === 3 && !c.blacksmith) t = 'Demirci kur ve silahlarını geliştir.';
     else if (me.age === 4 && !c.castle) t = 'Bir Kale hem başarım hem güçlü savunma demek.';
     if (el.textContent !== (t || '')) el.textContent = t || '';
@@ -187,8 +197,9 @@ export class Hud {
   }
 
   statList(st) {
-    return `<ul class="stats"><li>Can ${num(fmt(st.hp))}</li><li>Saldırı ${num(dec(st.atk))}</li><li>Saniyede hasar ${num(dec(st.atk / st.rate))}</li><li>Menzil ${st.range ? num(dec(st.range)) : num('yakın')}</li><li>Zırh ${num(dec(st.armor))}</li><li>Hız ${num(dec(st.speed))}</li></ul>`;
+    return `<ul class="stats"><li>Can ${num(fmt(st.hp))}</li><li>Saldırı ${num(dec(st.atk))}</li><li>Saniyede hasar ${num(dec((st.atk * st.salvo) / st.rate))}</li><li>Menzil ${st.range ? num(dec(st.range)) : num('yakın')}</li><li>Zırh ${num(dec(st.armor))}</li><li>Hız ${num(dec(st.speed))}</li></ul>`;
   }
+  volley(l, a) { const st = unitStats(l, a, this.s.me.tech); return UNITS[l].vsB > 1 ? `<p class="good">Yapılara atış başına ${num(fmt(st.atk * st.vsB * st.salvo))} hasar${st.salvo > 1 ? `, ${st.salvo} mermilik salvo` : ''}</p>` : ''; }
   strong(l) { const b = Object.keys(UNITS[l].bonus || {}).map((c) => CLASS_NAMES[c]); if (UNITS[l].vsB > 1) b.push('yapı'); return b.length ? `<p class="good">Güçlü olduğu: ${b.join(', ')}</p>` : ''; }
 
   unitPanel(info, acts) {
@@ -202,6 +213,10 @@ export class Hud {
     for (const b of $$('[data-l]', info)) { b.onclick = () => this.act.select(by[b.dataset.l].map((u) => u.id)); tipOn(b, () => `<h4>${unitName(b.dataset.l, me.age)}</h4><p>Yalnızca bunları seç</p>`); }
     const add = (icon, label, k, tip, run) => { const e = this.btn(acts, { icon, label, run, noKey: true, tip: () => `<h4>${label}</h4><p>${tip}</p>` }); $('kbd', e).textContent = k; };
     add(ICON.attack, 'Saldırarak ilerle', 'C', 'Yol üstündeki düşmanlarla savaşarak seçtiğin yere gider.', () => this.act.aim());
+    for (const p of s.players) if (p.alive && p.team !== s.team) {
+      const e = this.btn(acts, { icon: ICON.attack, label: `${esc(p.name)} köyüne saldır`, cls: 'war', noKey: true, run: () => this.assault(p.id), tip: () => `<h4>${esc(p.name)} köyüne saldır</h4><p>Seçili askerler düşman köyüne yürür, yoluna çıkanla savaşır ve yapıları yıkar.</p>` });
+      e.style.setProperty('--foe', p.color);
+    }
     add(ICON.stop, 'Dur', 'X', 'Emri iptal eder, olduğu yerde savunur.', () => this.send({ c: 'stop', ids: [...view.sel] }));
   }
   foeUnit(u, info) {
@@ -232,7 +247,7 @@ export class Hud {
         for (const l of lines) {
           const lock = UNITS[l].age > me.age, a = Math.max(me.age, UNITS[l].age), cost = unitCost(l, a);
           this.btn(g, { img: thumb(`u/${l}/${a}`, this.tint()), label: unitName(l, a), cost: lock ? null : cost, locked: lock, badge: lock ? ROMAN[UNITS[l].age] : '', run: (sh) => this.send({ c: 'train', id: b.id, line: l, n: sh ? 5 : 1 }),
-            tip: () => `<h4>${unitName(l, a)}</h4><p>${UNITS[l].desc}</p><p class="sub">Silah: ${UNITS[l].weapons[a]}</p>${this.statList(unitStats(l, a, me.tech))}${this.strong(l)}<div class="row">${costHtml(cost, this.res())}<span class="cost">${resImg('pop')}${UNITS[l].pop}</span><span class="cost">${ICON.time}${dec(UNITS[l].time / trainSpeed(b.level, me.tech))} sn</span></div>${lock ? `<p class="bad">${AGES[UNITS[l].age].name} ile açılır</p>` : '<p class="sub">Shift ile 5 tane</p>'}` });
+            tip: () => `<h4>${unitName(l, a)}</h4><p>${UNITS[l].desc}</p><p class="sub">Silah: ${UNITS[l].weapons[a]}</p>${this.statList(unitStats(l, a, me.tech))}${this.volley(l, a)}${this.strong(l)}<div class="row">${costHtml(cost, this.res())}<span class="cost">${resImg('pop')}${UNITS[l].pop}</span><span class="cost">${ICON.time}${dec(UNITS[l].time / trainSpeed(b.level, me.tech))} sn</span></div>${lock ? `<p class="bad">${AGES[UNITS[l].age].name} ile açılır</p>` : '<p class="sub">Shift ile 5 tane</p>'}` });
         }
         if (b.q) {
           const q = document.createElement('div'); q.className = 'queue'; q.innerHTML = b.q.map((l, i) => `<button data-i="${i}" aria-label="Eğitimi iptal et"><img src="${thumb(`u/${UNIT_KEYS[l]}/${me.age}`, this.tint())}" alt=""></button>`).join('') + (b.bl ? '<span class="bad">Nüfus dolu, ev kur</span>' : ''); info.lastElementChild.append(q);
@@ -299,7 +314,7 @@ export class Hud {
     const V = this.view.world.V; this.fogC = document.createElement('canvas'); this.fogC.width = this.fogC.height = V; this.fogI = new ImageData(V, V);
     const cv = $('#map canvas'), at = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * N, ((e.clientY - r.top) / r.height) * N]; };
     let down = false;
-    cv.onpointerdown = (e) => { const [mx, mz] = at(e); if (e.button === 2) { if (this.view.sel.size) { this.send({ c: 'move', ids: [...this.view.sel], x: mx, z: mz, a: 0 }); this.view.fx.pulse(mx, this.view.h(mx, mz), mz, '#8ff0a0'); } return; } down = true; cv.setPointerCapture(e.pointerId); this.view.jump(mx, mz); };
+    cv.onpointerdown = (e) => { const [mx, mz] = at(e); if (e.button === 2) { if (this.view.sel.size) this.act.march([...this.view.sel], mx, mz); return; } down = true; cv.setPointerCapture(e.pointerId); this.view.jump(mx, mz); };
     cv.onpointermove = (e) => { if (down) this.view.jump(...at(e)); }; cv.onpointerup = cv.onpointercancel = () => { down = false; };
   }
   drawMap() {
@@ -310,6 +325,13 @@ export class Hud {
     this.fogC.getContext('2d').putImageData(this.fogI, 0, 0); x.drawImage(this.fogC, 0, 0, w.V * 2 * k, w.V * 2 * k);
     for (const b of s.buildings.values()) { const q = Math.max(b.type === 'wall' ? 2 : 5, b.size * k); x.fillStyle = s.players[b.o].color; x.fillRect(b.cx * k - q / 2, b.cz * k - q / 2, q, q); if (b.type === 'center') { x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(b.cx * k - q / 2, b.cz * k - q / 2, q, q); } }
     for (const u of s.units.values()) { x.fillStyle = view.sel.has(u.id) ? '#fff' : s.players[u.o].color; x.fillRect(u.rx * k - 2, u.rz * k - 2, 4, 4); }
+    // Düşman köyleri: keşfedilmemiş olsa da yeri bellidir
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (const p of s.players) if (p.alive && p.team !== s.team) {
+      const st = s.map.starts[p.id], px = st.x * k, pz = st.z * k;
+      x.fillStyle = p.color; x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.moveTo(px - 11, pz - 12); x.lineTo(px + 11, pz - 12); x.lineTo(px + 11, pz + 2); x.lineTo(px, pz + 14); x.lineTo(px - 11, pz + 2); x.closePath(); x.fill(); x.stroke();
+      x.lineWidth = 2.5; x.beginPath(); x.moveTo(px - 5, pz - 7); x.lineTo(px + 5, pz + 4); x.moveTo(px + 5, pz - 7); x.lineTo(px - 5, pz + 4); x.stroke();
+    }
     const E = view.eng, pts = [[0, 0], [E.w, 0], [E.w, E.h], [0, E.h]].map(([a, b]) => view.groundAt(a, b));
     if (pts.every(Boolean)) { x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 2; x.beginPath(); pts.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p.x * k, p.z * k)); x.closePath(); x.stroke(); }
     const now = performance.now(); this.pings = this.pings.filter((p) => now - p.t < 4000);
@@ -346,7 +368,7 @@ export class Hud {
   leave() { const m = this.modal(`<h2>Oyundan çık</h2><p>${this.s.solo ? 'Bu oyun silinir.' : 'Köyünü bir bot yönetmeye başlar ve geri dönemezsin.'}</p><div class="end"><button data-x>Oyuna dön</button><button class="pri danger" data-q>Çık</button></div>`); $('[data-q]', m).onclick = () => this.act.quit(); }
   help() {
     const k = (a, b) => `<li><kbd>${a}</kbd><span>${b}</span></li>`;
-    this.modal(`<h2>Nasıl oynanır</h2><div class="cols"><div><h3>Amaç</h3><p>Köyünü büyüt, başarımları tamamlayıp çağ atla ve düşman takımların köy merkezlerini yık. Takım arkadaşlarınla birbirinize zarar veremezsiniz; görüşünüzü paylaşır, kaynak gönderebilirsiniz.</p><h3>Üstünlükler</h3><p>Mızraklı atlıyı, atlı menzilliyi, menzilli yayayı, yaya mızraklıyı yener. Kuşatma silahları yapıları yıkar ama korumasız kalınca kolay avdır.</p><h3>Üretim</h3><p>Oduncu, Taş Ocağı ve Maden yataklara ne kadar yakınsa o kadar verimlidir. Kule ve Kale toprağını genişletir.</p></div>
+    this.modal(`<h2>Nasıl oynanır</h2><div class="cols"><div><h3>Amaç</h3><p>Köyünü büyüt, başarımları tamamlayıp çağ atla ve düşman takımların köy merkezlerini yık. Takım arkadaşlarınla birbirinize zarar veremezsiniz; görüşünüzü paylaşır, kaynak gönderebilirsiniz.</p><h3>Üstünlükler</h3><p>Mızraklı atlıyı, atlı menzilliyi, menzilli yayayı, yaya mızraklıyı yener.</p><h3>Saldırı</h3><p>Sağdaki listede düşmanın yanındaki kılıca bas: ordun köyüne yürür. Ya da asker seçip düşmana sağ tıkla. Mancınık, top ve füzeler yapıları kulelerin menzili dışından yıkar, ama korumasız kalınca kolay avdır.</p><h3>Üretim</h3><p>Oduncu, Taş Ocağı ve Maden yataklara ne kadar yakınsa o kadar verimlidir. Kule ve Kale toprağını genişletir.</p></div>
       <ul class="keys">${k('Sol tık', 'Seç, sürükleyerek çoklu seç')}${k('Çift tık', 'Ekrandaki aynı tür askerler')}${k('Sağ tık', 'Yürü, saldır, toplanma noktası')}${k('WASD', 'Kamerayı kaydır')}${k('Q E', 'Kamerayı döndür')}${k('Tekerlek', 'Yakınlaş, uzaklaş')}${k('B', 'İnşaat menüsü')}${k('C', 'Saldırarak ilerle')}${k('X', 'Dur')}${k('V', 'Bütün ordu')}${k('Shift 1-9', 'Grup kaydet, 1-9 ile çağır')}${k('Boşluk', 'Köye ya da saldırıya git')}${k('P', 'Haritada işaretle')}${k('Enter', 'Sohbet')}</ul></div><div class="end"><button class="pri" data-x>Tamam</button></div>`);
   }
   results(m) {

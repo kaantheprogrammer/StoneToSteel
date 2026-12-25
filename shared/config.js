@@ -39,7 +39,7 @@ export const AGES = [
     ],
   },
   {
-    name: 'Tunç Çağı', to: 'Tunç Çağına', blurb: 'Metal işlenir; yay, mızrak ve atlar gelir.',
+    name: 'Tunç Çağı', to: 'Tunç Çağına', blurb: 'Metal işlenir; yay, mızrak, atlar ve ilk mancınık gelir.',
     cost: { food: 400, wood: 300, stone: 150 }, time: 35,
     achievements: [
       { id: 'a2_metal', name: 'Metalin Çağrısı', desc: '250 metal çıkar', stat: 'gathered.metal', target: 250 },
@@ -50,7 +50,7 @@ export const AGES = [
     ],
   },
   {
-    name: 'Demir Çağı', to: 'Demir Çağına', blurb: 'Demirci ocağı yanar, mancınıklar kurulur.',
+    name: 'Demir Çağı', to: 'Demir Çağına', blurb: 'Demirci ocağı yanar, ağır mancınıklar kurulur.',
     cost: { food: 700, wood: 500, stone: 400, metal: 250, gold: 200 }, time: 45,
     achievements: [
       { id: 'a3_army', name: 'Demir Ordu', desc: '25 askerlik orduya ulaş', stat: 'army', target: 25 },
@@ -61,18 +61,18 @@ export const AGES = [
     ],
   },
   {
-    name: 'Orta Çağ', to: 'Orta Çağa', blurb: 'Kaleler, şövalyeler ve akıncılar.',
+    name: 'Orta Çağ', to: 'Orta Çağa', blurb: 'Kaleler, şövalyeler, akıncılar ve ilk toplar.',
     cost: { food: 1100, wood: 450, stone: 800, metal: 600, gold: 600 }, time: 55,
     achievements: [
       { id: 'a4_castle', name: 'Kale Beyi', desc: 'Bir kale inşa et', stat: 'count.castle', target: 1 },
       { id: 'a4_gold', name: 'Dolu Hazine', desc: 'Toplam 3.000 para kazan', stat: 'gathered.gold', target: 3000 },
-      { id: 'a4_siege', name: 'Kuşatma Ustası', desc: '5 kuşatma silahı üret', stat: 'trained.siege', target: 5 },
+      { id: 'a4_siege', name: 'Kuşatma Ustası', desc: '5 kuşatma silahı üret', stat: 'trained.heavy', target: 5 },
       { id: 'a4_kill', name: 'Fatih', desc: '50 düşman askeri yen', stat: 'kills', target: 50 },
       { id: 'a4_send', name: 'Dayanışma', desc: 'Müttefiklere 800 kaynak gönder', stat: 'sent', target: 800 },
     ],
   },
   {
-    name: 'Barut Çağı', to: 'Barut Çağına', blurb: 'Toplar, tüfekler ve bankalar.',
+    name: 'Barut Çağı', to: 'Barut Çağına', blurb: 'Şahi topları, roket arabaları ve tüfekler.',
     cost: { food: 1600, wood: 600, stone: 1200, metal: 1100, gold: 1400 }, time: 65,
     achievements: [
       { id: 'a5_bank', name: 'Banker', desc: 'Bir banka kur', stat: 'count.bank', target: 1 },
@@ -83,7 +83,7 @@ export const AGES = [
     ],
   },
   {
-    name: 'Sanayi Çağı', to: 'Sanayi Çağına', blurb: 'Fabrikalar, makineli tüfekler ve tanklar.',
+    name: 'Sanayi Çağı', to: 'Sanayi Çağına', blurb: 'Fabrikalar, tanklar ve güdümlü füzeler.',
     cost: { food: 2300, wood: 800, stone: 1700, metal: 1900, gold: 2400 }, time: 80,
     achievements: [],
   },
@@ -93,12 +93,13 @@ export const AGES = [
 // prod: dakikadaki üretim (1. seviye, Taş Çağı, verim %100)
 export const BUILDINGS = {
   center: {
-    name: 'Köy Merkezi', cat: null, age: 1, size: 4, hp: 3200, time: 1, cost: {}, unique: true,
+    name: 'Köy Merkezi', cat: null, age: 1, size: 4, hp: 3200, fort: 0.4, // fort: ağır silah hasarının geçen oranı
+    time: 1, cost: {}, unique: true,
     names: ['', 'Kabile Ocağı', 'Tunç Sarayı', 'Forum', 'Hisar', 'Saray', 'Belediye'],
     prod: { food: 40, wood: 40, stone: 18, metal: 8, gold: 25 }, pop: 14, popPerLevel: 3,
     atk: 10, range: 8, rate: 1.1, sight: 14, territory: 14, territoryPerAge: 1.5,
     upCost: { wood: 220, stone: 220 }, upTime: 26,
-    desc: 'Köyün kalbi. Yıkılırsa oyundan elenirsin. Çağ atlama burada yapılır.',
+    desc: 'Köyün kalbi. Yıkılırsa oyundan elenirsin. Çağ atlama burada yapılır. Kalın duvarları ağır silahlara dirençlidir.',
   },
   house: {
     name: 'Ev', cat: 'eko', age: 1, size: 2, hp: 420, time: 11, cost: { wood: 60 },
@@ -152,9 +153,9 @@ export const BUILDINGS = {
     desc: 'Silah, zırh, menzil, hız ve alet geliştirmeleri.',
   },
   siege: {
-    name: 'Kuşatma Atölyesi', cat: 'ordu', age: 3, size: 3, hp: 1000, time: 24, cost: { wood: 200, stone: 100, metal: 120 },
-    names: ['', '', '', 'Kuşatma Atölyesi', 'Kuşatma Atölyesi', 'Top Dökümhanesi', 'Topçu Karargâhı'],
-    desc: 'Yapıları yıkan ağır silahlar üretir.',
+    name: 'Kuşatma Atölyesi', cat: 'ordu', age: 2, size: 3, hp: 1000, time: 22, cost: { wood: 180, stone: 90, metal: 40 },
+    names: ['', '', 'Mancınık Atölyesi', 'Kuşatma Atölyesi', 'Kuşatma Atölyesi', 'Top Dökümhanesi', 'Füze Üssü'],
+    desc: 'Yapıları uzaktan yıkan mancınık, top ve füzeleri üretir.',
   },
   factory: {
     name: 'Fabrika', cat: 'ordu', age: 6, size: 4, hp: 2200, time: 40, cost: { stone: 400, metal: 600, gold: 400 },
@@ -180,9 +181,9 @@ export const BUILDINGS = {
     heal: 9, desc: 'Çevresindeki dost askerleri iyileştirir.',
   },
   castle: {
-    name: 'Kale', cat: 'savunma', age: 4, size: 4, hp: 5200, time: 50, cost: { wood: 200, stone: 650, metal: 220, gold: 250 }, limit: 3,
+    name: 'Kale', cat: 'savunma', age: 4, size: 4, hp: 5200, fort: 0.5, time: 50, cost: { wood: 200, stone: 650, metal: 220, gold: 250 }, limit: 3,
     names: ['', '', '', '', 'Kale', 'Yıldız Tabya', 'Müstahkem Mevki'],
-    atk: 15, range: 8.5, rate: 0.8, sight: 15, territory: 13, desc: 'Çok dayanıklı, hızlı ateş eder ve toprağını çok genişletir.',
+    atk: 15, range: 8.5, rate: 0.8, sight: 15, territory: 13, desc: 'Ağır silahlara bile dayanır, hızlı ateş eder ve toprağını çok genişletir.',
   },
 };
 export const BUILDING_KEYS = Object.keys(BUILDINGS);
@@ -192,14 +193,14 @@ export const BUILDING_KEYS = Object.keys(BUILDINGS);
 export const UNITS = {
   infantry: {
     name: 'Piyade', at: 'barracks', age: 1, cls: 'yaya', hp: 68, atk: 8.5, rate: 1.2, range: 0, speed: 2.4, armor: 1, pop: 1, time: 8,
-    cost: { food: 45, gold: 8 }, metal: 6, vsB: 0.42, bonus: { mizrak: 1.5 },
+    cost: { food: 45, gold: 8 }, metal: 6, vsB: 0.6, bonus: { mizrak: 1.5 },
     names: ['', 'Sopalı Savaşçı', 'Tunç Baltalı', 'Demir Kılıçlı', 'Zırhlı Muhafız', 'Yeniçeri', 'Hücum Piyadesi'],
     weapons: ['', 'Taş sopa', 'Tunç balta', 'Demir kılıç', 'Çelik uzun kılıç', 'Yatağan', 'Süngülü tüfek'],
     desc: 'Dengeli yakın dövüşçü. Mızraklılara karşı güçlü.',
   },
   spear: {
     name: 'Mızraklı', at: 'barracks', age: 2, cls: 'mizrak', hp: 58, atk: 6.5, rate: 1.2, range: 0, speed: 2.4, armor: 0.6, pop: 1, time: 8,
-    cost: { food: 35, wood: 25 }, metal: 4, vsB: 0.3, bonus: { atli: 2.7 }, ranges: { 6: 6 }, atkMul: { 6: 0.42 }, rateAt: { 6: 0.4 },
+    cost: { food: 35, wood: 25 }, metal: 4, vsB: 0.4, bonus: { atli: 2.7 }, ranges: { 6: 6 }, atkMul: { 6: 0.42 }, rateAt: { 6: 0.4 },
     names: ['', '', 'Mızraklı', 'Falanks', 'Teberli', 'Pikeci', 'Makineli Tüfekçi'],
     weapons: ['', '', 'Tunç uçlu mızrak', 'Uzun sarissa', 'Teber', 'Çelik pike', 'Ağır makineli tüfek'],
     desc: 'Atlı birliklerin korkulu rüyası.',
@@ -214,7 +215,7 @@ export const UNITS = {
   },
   cavalry: {
     name: 'Süvari', at: 'stable', age: 2, cls: 'atli', hp: 105, atk: 11, rate: 1.25, range: 0, speed: 4.1, armor: 1, pop: 2, time: 13,
-    cost: { food: 80, gold: 25 }, metal: 12, vsB: 0.35, bonus: { menzilli: 1.7, kusatma: 2.2 }, ranges: { 6: 5 }, atkMul: { 6: 0.55 }, rateAt: { 6: 0.5 },
+    cost: { food: 80, gold: 25 }, metal: 12, vsB: 0.45, bonus: { menzilli: 1.7, kusatma: 2.2 }, ranges: { 6: 5 }, atkMul: { 6: 0.55 }, rateAt: { 6: 0.5 },
     names: ['', '', 'Atlı Savaşçı', 'Ağır Süvari', 'Şövalye', 'Sipahi', 'Zırhlı Araç'],
     weapons: ['', '', 'Tunç kılıç', 'Demir kargı', 'Şövalye mızrağı', 'Süvari kılıcı', 'Taret makinelisi'],
     desc: 'Hızlı vurucu güç. Menzillileri ve kuşatma silahlarını ezer.',
@@ -227,12 +228,28 @@ export const UNITS = {
     desc: 'Vur-kaç yapan atlı menzilli birlik.',
   },
   siege: {
-    name: 'Kuşatma', at: 'siege', age: 3, cls: 'kusatma', hp: 85, atk: 25, rate: 4, range: 9, speed: 1.6, armor: 0, pop: 3, time: 20,
-    cost: { wood: 90, stone: 60, gold: 50 }, metal: 28, vsB: 4.2, bonus: { zirhli: 2 }, splash: 1.5, vsU: 0.75,
-    ranges: { 4: 10, 5: 11, 6: 12 },
-    names: ['', '', '', 'Mancınık', 'Trebüşe', 'Şahi Topu', 'Obüs'],
-    weapons: ['', '', '', 'Taş gülle', 'Ağır kaya', 'Demir gülle', 'Patlayıcı mermi'],
-    desc: 'Yapıları uzaktan yıkar. Korumasız bırakma.',
+    name: 'Mancınık', at: 'siege', age: 2, cls: 'kusatma', hp: 85, atk: 27, rate: 4, range: 9.5, speed: 1.6, armor: 0, pop: 3, time: 18,
+    cost: { wood: 90, stone: 60, gold: 30 }, metal: 14, vsB: 4.4, bonus: { zirhli: 2 }, splash: 1.5, vsU: 0.75,
+    ranges: { 3: 10, 4: 12, 5: 12.5, 6: 14 },
+    names: ['', '', 'Hafif Mancınık', 'Mancınık', 'Trebüşe', 'Havan Topu', 'Obüs'],
+    weapons: ['', '', 'Sapan taşı', 'Taş gülle', 'Dev kaya', 'Patlayan havan mermisi', 'Ağır patlayıcı mermi'],
+    desc: 'Sur ve kulelerin menzili dışından yapıları döver. Yanında asker olmadan bırakma.',
+  },
+  cannon: {
+    name: 'Top', at: 'siege', age: 4, cls: 'kusatma', hp: 120, atk: 46, rate: 4.6, range: 10, speed: 1.5, armor: 0.5, pop: 3, time: 22,
+    cost: { wood: 60, stone: 30, gold: 80 }, metal: 34, vsB: 3.8, bonus: { zirhli: 2.6, atli: 1.4 }, splash: 0.9, vsU: 1,
+    ranges: { 5: 11, 6: 12 }, atkMul: { 6: 0.62 }, rateAt: { 6: 2.6 },
+    names: ['', '', '', '', 'Bombarda', 'Şahi Topu', 'Ağır Sahra Topu'],
+    weapons: ['', '', '', '', 'Taş gülle atan bombarda', 'Dökme demir gülle', '105 mm mermi'],
+    desc: 'Tek atışta en ağır hasar. Sur, kule ve kaleleri delip geçer.',
+  },
+  rocket: {
+    name: 'Füze', at: 'siege', age: 5, cls: 'kusatma', hp: 80, atk: 15, rate: 8, range: 14, speed: 1.7, armor: 0, pop: 4, time: 28,
+    cost: { wood: 80, gold: 140 }, metal: 40, vsB: 3.2, bonus: { yaya: 1.3, mizrak: 1.3, menzilli: 1.3 }, splash: 1.5, vsU: 0.8,
+    ranges: { 6: 22 }, atkMul: { 6: 2.8 }, rateAt: { 6: 10 }, splashAt: { 6: 3 }, salvo: { 5: 8, 6: 3 },
+    names: ['', '', '', '', '', 'Roket Arabası', 'Füze Rampası'],
+    weapons: ['', '', '', '', '', 'Sekizli barut roketi salvosu', 'Üçlü güdümlü füze'],
+    desc: 'En uzun menzil ve geniş patlama alanı. Bir salvoda mahalle yıkar, ama yakın dövüşte savunmasızdır.',
   },
   grenadier: {
     name: 'Humbaracı', at: 'barracks', age: 5, cls: 'yaya', hp: 70, atk: 12, rate: 2.4, range: 4, speed: 2.4, armor: 0.6, pop: 1, time: 11,
@@ -320,7 +337,8 @@ export function unitStats(line, age, techs = NO_TECH) {
     range: range > 0 ? range + 0.4 * techs.range : 0,
     speed: u.speed * (1 + 0.06 * techs.speed) * (age === 6 && u.cls === 'atli' ? 1.1 : 1),
     armor: u.armor * (1 + 0.5 * (age - 1)),
-    splash: u.splash || 0,
+    splash: u.splashAt?.[age] ?? u.splash ?? 0,
+    salvo: u.salvo?.[age] ?? 1,
     vsB: u.vsB, vsU: u.vsU ?? 1, bonus: u.bonus, cls: u.cls,
     radius: u.pop >= 3 ? 0.6 : u.pop === 2 ? 0.45 : 0.3,
     sight: 9 + (u.cls === 'atli' ? 2 : 0),
@@ -340,10 +358,12 @@ export function buildingAttack(type, level, age) {
 
 // Mermi hızı (karo/sn) – sunucu isabet gecikmesi ve istemci görseli aynı değeri kullanır.
 export function projectileSpeed(kind) {
-  return { arrow: 14, bullet: 45, stone: 9, ball: 18, shell: 20, bomb: 8 }[kind] || 14;
+  return { arrow: 14, bullet: 45, stone: 9, boulder: 9, mortar: 9, ball: 20, shell: 20, bomb: 8, rocket: 13, missile: 12 }[kind] || 14;
 }
 export function projectileKind(line, age) {
-  if (line === 'siege') return age <= 4 ? 'stone' : age === 5 ? 'ball' : 'shell';
+  if (line === 'siege') return age <= 3 ? 'stone' : age === 4 ? 'boulder' : 'mortar';
+  if (line === 'cannon') return age <= 5 ? 'ball' : 'shell';
+  if (line === 'rocket') return age === 5 ? 'rocket' : 'missile';
   if (line === 'grenadier') return 'bomb';
   if (line === 'tank') return 'shell';
   if (line === 'ranged' || line === 'raider') return age <= 4 ? 'arrow' : 'bullet';

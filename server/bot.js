@@ -15,11 +15,11 @@ const LEVELS = {
 const GOALS = {
   house: [0, 3, 5, 8, 10, 11, 12], farm: [0, 3, 5, 6, 7, 8, 8], lumber: [0, 2, 3, 5, 6, 6, 6], quarry: [0, 1, 2, 2, 3, 3, 3],
   mine: [0, 0, 2, 2, 3, 3, 4], market: [0, 0, 1, 2, 3, 3, 3], barracks: [0, 1, 1, 2, 2, 3, 3], range: [0, 0, 1, 1, 2, 2, 2],
-  stable: [0, 0, 1, 1, 1, 1, 1], tower: [0, 0, 1, 3, 3, 4, 4], blacksmith: [0, 0, 0, 1, 1, 1, 1], siege: [0, 0, 0, 1, 1, 1, 1],
+  stable: [0, 0, 1, 1, 1, 1, 1], tower: [0, 0, 1, 3, 3, 4, 4], blacksmith: [0, 0, 0, 1, 1, 1, 1], siege: [0, 0, 1, 1, 1, 2, 2],
   castle: [0, 0, 0, 0, 1, 1, 1], hospital: [0, 0, 0, 0, 1, 1, 1], bank: [0, 0, 0, 0, 0, 1, 2], factory: [0, 0, 0, 0, 0, 0, 1],
 };
 const ORDER = ['farm', 'lumber', 'house', 'quarry', 'barracks', 'mine', 'market', 'range', 'stable', 'blacksmith', 'tower', 'siege', 'castle', 'bank', 'hospital', 'factory'];
-const MIX = { infantry: 3, spear: 2, ranged: 4, cavalry: 2, raider: 2, siege: 1.6, grenadier: 2, tank: 2.5 };
+const MIX = { infantry: 3, spear: 2, ranged: 4, cavalry: 2, raider: 2, siege: 1.3, cannon: 1.3, rocket: 1.1, grenadier: 2, tank: 2.5 };
 
 export class Bot {
   constructor(game, pid, difficulty = 'orta') {
@@ -113,7 +113,7 @@ export class Bot {
       if (!b.done || b.queue.length >= (p.res.food > 600 * p.age ? 5 : 2)) continue;
       const lines = Object.keys(UNITS).filter((l) => UNITS[l].at === b.type && UNITS[l].age <= p.age);
       if (!lines.length) continue;
-      const score = (l) => (have[l] || 0) / (MIX[l] * (need.includes(l) || (need.includes('mounted') && UNITS[l].cls === 'atli') ? 4 : 1));
+      const score = (l) => (have[l] || 0) / (MIX[l] * (need.includes(l) || (need.includes('mounted') && UNITS[l].cls === 'atli') || (need.includes('heavy') && UNITS[l].cls === 'kusatma') ? 4 : 1));
       lines.sort((x, y) => score(x) - score(y));
       const l = lines[0];
       if (spare(unitCost(l, p.age)) && !this.cmd({ c: 'train', id: b.id, line: l, n: 1 })) have[l] = (have[l] || 0) + 1;
